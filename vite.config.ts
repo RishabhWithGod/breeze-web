@@ -1,31 +1,17 @@
-import { fileURLToPath, URL } from 'node:url'
-import { defineConfig } from 'vite'
-import laravel from 'laravel-vite-plugin'
-import react from '@vitejs/plugin-react'
-import tailwindcss from '@tailwindcss/vite'
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import { viteSingleFile } from 'vite-plugin-singlefile';
+import { fileURLToPath, URL } from 'node:url';
 
-// Laravel renders the HTML document; Vite only builds/serves the assets.
-export default defineConfig({
-  plugins: [
-    laravel({
-      input: ['resources/js/app.tsx'],
-      refresh: ['resources/views/**', 'routes/**', 'app/Http/**'],
-    }),
-    react(),
-    tailwindcss(),
-  ],
-  resolve: {
-    alias: {
-      '@': fileURLToPath(new URL('./resources/js', import.meta.url)),
-    },
-  },
-  // `three` is only loaded by the 3D screens, so Vite would otherwise discover it late, re-optimise
-  // in the middle of a session and leave an open page with "Outdated Optimize Dep" (504) errors —
-  // the 3D Review button then does nothing. Listing it here bundles it at start-up instead.
-  optimizeDeps: {
-    include: ['three'],
-  },
-  server: {
-    port: 5173,
-  },
-})
+// `npm run build:preview` produces one self-contained HTML file (hash routing, everything inlined)
+// for sharing a preview. `npm run build` produces a normal multi-file production build.
+export default defineConfig(({ mode }) => ({
+  plugins: [react(), ...(mode === 'preview' ? [viteSingleFile()] : [])],
+  resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+  // three.js (3D viewer) and pdf.js (PDF measuring, worker inlined) are big but only load when those screens open.
+  // With VITE_API_URL=/api, `npm run dev` forwards API calls to the Node server (server/, port 4000 by default).
+  // cors: false stops Vite's own CORS preflight handler from answering /api OPTIONS requests with a wildcard
+  // Access-Control-Allow-Origin before the proxy below ever sees them, which browsers reject for credentialed requests.
+  server: { cors: false, proxy: { '/api': { target: process.env.API_PROXY ?? 'http://localhost:4000', changeOrigin: true } } },
+  build: mode === 'preview' ? { outDir: 'dist-preview', assetsInlineLimit: 100_000_000 } : { chunkSizeWarningLimit: 1800 },
+}));

@@ -1,0 +1,43 @@
+/* Takeoff wizard: big, plain step bar with Back / Cancel / Next. Kept here so the flow's look lives with its component. */
+.flow-card { margin: 0 0 18px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--card-shadow); overflow: hidden; }
+.flow-card .flow-steps { margin: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; padding: 16px 22px; }
+.flow-card .flow-steps .fs { font-family: inherit; text-transform: none; letter-spacing: 0; font-size: 15px; font-weight: 550; gap: 10px; }
+.flow-card .flow-steps .fs.on { font-weight: 700; color: var(--text); }
+.flow-card .flow-steps .fs i { width: 32px; height: 32px; font-size: 14px; font-weight: 700; }
+.flow-card .flow-steps .ln { height: 3px; border-radius: 2px; margin: 0 14px; }
+
+.flow-nav { display: flex; align-items: center; gap: 16px; padding: 14px 22px; border-top: 1px solid var(--border); background: var(--surface-2); }
+.flow-back, .flow-fwd { display: flex; align-items: center; gap: 10px; flex: none; }
+.flow-hint { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: center; }
+.flow-k { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--brand); }
+.flow-t { font-size: 15.5px; font-weight: 550; color: var(--text); line-height: 1.35; }
+.flow-btn { height: 52px; padding: 0 22px; font-size: 16px; font-weight: 650; border-radius: 12px; gap: 10px; display: inline-flex; align-items: center; justify-content: center; }
+.flow-next { min-width: 200px; }
+.flow-next:disabled { opacity: .55; cursor: not-allowed; }
+.flow-cancel { color: var(--danger-text, var(--danger)); }
+.flow-cancel:hover:not(:disabled) { background: var(--danger-bg); color: var(--danger-text, var(--danger)); }
+
+/* Guided review: a labeled way out and a clear next step in the viewer's top bar. */
+.viewer-bar .flow-btn { height: 42px; font-size: 15px; padding: 0 16px; }
+.viewer-bar .viewer-next { margin-left: auto; }
+
+@media (max-width: 900px) {
+  .flow-card .flow-steps { padding: 14px 16px; }
+  .flow-card .flow-steps .fs:not(.on) span { display: none; }
+  .flow-nav { flex-wrap: wrap; padding: 14px 16px; }
+  .flow-hint { order: -1; flex-basis: 100%; text-align: left; }
+  .flow-back { flex: 1; }
+  .flow-back .flow-btn { width: 100%; }
+  .flow-fwd { flex: 2; }
+  .flow-fwd .flow-btn { flex: 1; }
+  .flow-next { min-width: 0; }
+}
+@media (max-width: 560px) {
+  .flow-back, .flow-fwd { flex: 1 1 100%; }
+  .flow-fwd { flex-direction: column-reverse; align-items: stretch; }
+  .flow-fwd .flow-btn { flex: none; width: 100%; }
+  .flow-back { order: 2; }
+  .flow-card .flow-steps { padding: 12px 14px; }
+  .flow-card .flow-steps .fs i { width: 28px; height: 28px; }
+  .flow-card .flow-steps .ln { margin: 0 6px; min-width: 8px; }
+}

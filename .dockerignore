@@ -1,0 +1,8 @@
+**/node_modules
+**/dist
+dist-preview
+.git
+services
+deploy/staging/.env
+server/storage
+server/.env

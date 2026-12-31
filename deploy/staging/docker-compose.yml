@@ -1,0 +1,272 @@
+# Breeze staging: web app + API + both AI takeoff engines (Claude-assisted and custom) + database, all on one VPS.
+# Start or update everything from this folder with:  docker compose up -d --build
+# Works with Docker, or with Podman plus the docker-compose plugin (cPanel servers, where Docker conflicts with ea-podman).
+# Only the web container publishes a port. Everything else talks on Docker's private network.
+# Behind a control panel (InterWorx, cPanel, Plesk): the panel's web server does HTTPS and forwards to 127.0.0.1:8088.
+# On a bare server: set SITE_ADDRESS=your-domain, WEB_HTTP_BIND=80 and WEB_HTTPS_BIND=443 and Caddy does HTTPS itself.
+name: breeze
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "20m", max-file: "5" }
+
+x-api-env: &api-env
+  NODE_ENV: production
+  HOST: 0.0.0.0
+  PORT: "4000"
+  APP_URL: https://${SITE_DOMAIN:?set SITE_DOMAIN in .env}
+  # Empty API_URL makes file links relative (/api/files/...), for the temporary test link whose address changes.
+  API_URL: ${API_URL-https://${SITE_DOMAIN}}
+  CORS_ORIGINS: https://${SITE_DOMAIN}
+  DATABASE_URL: postgres://breeze_app:${DB_APP_PASSWORD:?}@db:5432/breeze
+  APP_SECRET: ${APP_SECRET:?}
+  AI_INTERNAL_SECRET: ${AI_INTERNAL_SECRET:?}
+  MIGRATE_ON_START: "false"
+  STORAGE_DRIVER: local
+  STORAGE_DIR: /storage
+  S3_BUCKET: drawings
+  S3_BUCKET_FIELD: field
+  MAX_UPLOAD_MB: "250"
+  SMTP_URL: ${SMTP_URL:-}
+  MAIL_FROM: ${MAIL_FROM:-Breeze.Ai <no-reply@example.com>}
+  # AI service problems (no credit, refused key, spend limit) are emailed here and never shown in the app. Needs SMTP_URL.
+  OPS_ALERT_EMAIL: ${OPS_ALERT_EMAIL:-ops@example.com}
+  AI_SIMULATOR: ${AI_SIMULATOR:-false}
+  AI_SERVICE_URL: http://ai-api:8090
+  # Aakash's OpenAI-based electrical extraction API (services/aakash-ai). When set, "Custom AI" runs against it
+  # instead of the built-in custom-ai-worker (breeze_custom); don't run both against the same jobs.
+  AI_CUSTOM_API_URL: ${AI_CUSTOM_API_URL:-http://aakash-ai:8000}
+  AI_ENGINES: ${AI_ENGINES:-prebuilt,custom}
+  # SIGNUP=off in .env closes self sign-up (production; rebuild after changing). Sign-in and invites always work.
+  SIGNUP: ${SIGNUP:-on}
+  # ALLOW_COUNTRIES=US in .env lets only US visitors use the app (production). Needs the GeoLite2 Country database
+  # mounted at /geoip (a docker-compose.override.yml adding ./geoip:/geoip:ro,z to the api service). Empty: no check.
+  ALLOW_COUNTRIES: ${ALLOW_COUNTRIES:-}
+  # ALLOW_IPS=1.2.3.4,49.36.0.0/16 lets these visitors in from any country (e.g. a developer abroad). Restart api after.
+  ALLOW_IPS: ${ALLOW_IPS:-}
+  # Breezy's live answers. Same key as the AI service; empty keeps Breezy in guide mode.
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  CLAUDE_MODEL: ${CLAUDE_MODEL:-claude-opus-5-5}
+
+x-ai-env: &ai-env
+  DATABASE_URL: postgresql://breeze_ai:${DB_AI_PASSWORD:?}@db:5432/breeze
+  STORAGE_BACKEND: local
+  LOCAL_STORAGE_DIR: /storage/drawings
+  NODE_INTERNAL_URL: http://api:4000
+  AI_INTERNAL_SECRET: ${AI_INTERNAL_SECRET:?}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  CLAUDE_MODEL: ${CLAUDE_MODEL:-claude-opus-5-5}
+  CLAUDE_EFFORT: ${CLAUDE_EFFORT:-medium}
+  CLAUDE_JOB_CAP_USD: ${CLAUDE_JOB_CAP_USD:-50}
+  PLAN_LOOK: ${PLAN_LOOK:-on}
+  HOME: /tmp
+
+services:
+  db:
+    image: docker.io/library/postgres:16-alpine
+    restart: always
+    logging: *logging
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?}
+      DB_AI_PASSWORD: ${DB_AI_PASSWORD:?}
+    volumes:
+      - db:/var/lib/postgresql/data
+      - ./init-db.sh:/docker-entrypoint-initdb.d/10-breeze.sh:ro,z
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d breeze"]
+      interval: 5s
+      retries: 20
+
+  # Drawings, AI results and field photos live in one folder that the API and the AI service share.
+  storage-init:
+    image: docker.io/library/busybox:1.37
+    command: sh -c "mkdir -p /storage/drawings /storage/field && chown -R 1000:1000 /storage"
+    volumes: [storage:/storage]
+
+  # Applies database changes, then gives the API and AI logins their permissions. Runs on every start, then exits.
+  migrate:
+    build: { context: ../.., dockerfile: deploy/staging/Dockerfile.api }
+    image: localhost/${IMAGE_PREFIX:-breeze}-api
+    command: sh -c "node deploy/run-sql.mjs --wait && node dist/scripts/migrate.js && node deploy/run-sql.mjs deploy/grants.sql"
+    environment:
+      DATABASE_URL: postgres://breeze_owner:${DB_OWNER_PASSWORD:?}@db:5432/breeze
+      APP_SECRET: ${APP_SECRET:?}
+      AI_INTERNAL_SECRET: ${AI_INTERNAL_SECRET:?}
+    depends_on: [db]
+
+  api:
+    image: localhost/${IMAGE_PREFIX:-breeze}-api
+    pull_policy: never
+    restart: always
+    logging: *logging
+    environment: *api-env
+    volumes: [storage:/storage]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      storage-init: { condition: service_completed_successfully }
+
+  ai-worker:
+    build: ../../services/ai
+    image: localhost/${IMAGE_PREFIX:-breeze}-ai
+    restart: always
+    # How many takeoffs run at once (each claims its own job with SKIP LOCKED). AI_COPIES in .env, default 1.
+    # A bigger server can take 2-4; each copy uses its own share of the Anthropic key's rate limit.
+    deploy:
+      replicas: ${AI_COPIES:-1}
+    logging: *logging
+    user: "1000:1000"
+    environment: *ai-env
+    volumes: [storage:/storage]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      storage-init: { condition: service_completed_successfully }
+
+  ai-api:
+    image: localhost/${IMAGE_PREFIX:-breeze}-ai
+    pull_policy: never
+    restart: always
+    logging: *logging
+    user: "1000:1000"
+    command: ["uvicorn", "breeze_ai.api:app", "--host", "0.0.0.0", "--port", "8090"]
+    environment: *ai-env
+    volumes: [storage:/storage]
+    depends_on:
+      ai-worker: { condition: service_started }
+
+  # Breeze's own takeoff engine (services/custom-ai): no Claude, runs entirely on this server. It only takes jobs the
+  # user started with "Custom AI" in the upload dialog; the Claude-assisted worker above takes the rest.
+  custom-ai-worker:
+    build: ../../services/custom-ai
+    image: localhost/${IMAGE_PREFIX:-breeze}-custom-ai
+    restart: always
+    # Live runs the prebuilt AI only: make-env.sh --live sets AI_ENGINES=prebuilt and CUSTOM_AI_COPIES=0.
+    deploy:
+      replicas: ${CUSTOM_AI_COPIES:-1}
+    logging: *logging
+    user: "1000:1000"
+    environment:
+      DATABASE_URL: postgresql://breeze_ai:${DB_AI_PASSWORD:?}@db:5432/breeze
+      STORAGE_BACKEND: local
+      LOCAL_STORAGE_DIR: /storage/drawings
+      NODE_INTERNAL_URL: http://api:4000
+      AI_INTERNAL_SECRET: ${AI_INTERNAL_SECRET:?}
+      CUSTOM_AI_CLAIM: custom
+      HOME: /tmp
+    volumes: [storage:/storage]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      storage-init: { condition: service_completed_successfully }
+
+  # Aakash's OpenAI-based electrical extraction API (services/aakash-ai), with its own database — a separate
+  # service from the "breeze" database above, since its schema (electrical_extraction_jobs, symbol library, RAG
+  # embeddings) is unrelated to the main app's tables.
+  aakash-db:
+    image: docker.io/library/postgres:16-alpine
+    restart: always
+    logging: *logging
+    environment:
+      POSTGRES_PASSWORD: ${AAKASH_DB_PASSWORD:?}
+      AAKASH_DB_PASSWORD: ${AAKASH_DB_PASSWORD:?}
+    volumes:
+      - aakash_db:/var/lib/postgresql/data
+      - ./init-aakash-db.sh:/docker-entrypoint-initdb.d/10-aakash.sh:ro,z
+      - ../../services/aakash-ai/dump-breeze_db-202611061912.sql:/dump/dump-breeze_db-202611061912.sql:ro,z
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d breeze_ai"]
+      interval: 5s
+      retries: 20
+
+  aakash-ai:
+    build: ../../services/aakash-ai
+    image: localhost/${IMAGE_PREFIX:-breeze}-aakash-ai
+    restart: always
+    logging: *logging
+    command: sh -c "alembic upgrade head && fastapi run app/main.py --host 0.0.0.0 --port 8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg://breeze:${AAKASH_DB_PASSWORD:?}@aakash-db:5432/breeze_ai
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?set OPENAI_API_KEY in .env for the custom AI engine}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-5.4}
+      OPENAI_VISION_MODEL: ${OPENAI_VISION_MODEL:-gpt-5.4}
+      PRIVATE_STORAGE_DIR: /app/.private_storage
+    volumes: [aakash_storage:/app/.private_storage]
+    depends_on:
+      aakash-db: { condition: service_healthy }
+
+  # Optional: creates a sign-in with the ABC Electric sample data.  docker compose run --rm seed-demo
+  seed-demo:
+    image: localhost/${IMAGE_PREFIX:-breeze}-api
+    pull_policy: never
+    profiles: [tools]
+    command: node dist/scripts/seedDemo.js
+    environment:
+      DATABASE_URL: postgres://breeze_owner:${DB_OWNER_PASSWORD:?}@db:5432/breeze
+      APP_SECRET: ${APP_SECRET:?}
+      AI_INTERNAL_SECRET: ${AI_INTERNAL_SECRET:?}
+      STORAGE_DRIVER: local
+      STORAGE_DIR: /storage
+      S3_BUCKET: drawings
+      S3_BUCKET_FIELD: field
+      DEMO_EMAIL: ${DEMO_EMAIL:-john@abcelectric.com}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?set DEMO_PASSWORD in .env}
+      DEMO_CREW_PASSWORD: ${DEMO_CREW_PASSWORD:-Field2026!}
+    volumes: [storage:/storage]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  web:
+    build:
+      context: ../..
+      dockerfile: deploy/staging/Dockerfile.web
+      args:
+        AI_ENGINES: ${AI_ENGINES:-prebuilt,custom}
+        SIGNUP: ${SIGNUP:-on}
+        GOOGLE_PLACES_KEY: ${GOOGLE_PLACES_KEY:-}
+        # ROLE_PREVIEW=on in .env (staging) shows "Preview the app as" in the profile menu. Live leaves it off.
+        ROLE_PREVIEW: ${ROLE_PREVIEW:-off}
+        # The AI picker follows ROLE_PREVIEW unless ENGINE_PICKER is set: on for staging, off (prebuilt AI, no name) for live.
+        ENGINE_PICKER: ${ENGINE_PICKER:-${ROLE_PREVIEW:-off}}
+    image: localhost/${IMAGE_PREFIX:-breeze}-web
+    restart: always
+    logging: *logging
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports:
+      - "${WEB_HTTP_BIND:-127.0.0.1:8088}:80"
+      - "${WEB_HTTPS_BIND:-127.0.0.1:8443}:443"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [api]
+
+  # Optional Cloudflare Tunnel: connects out to Cloudflare, so the site is reachable without opening any port or
+  # touching the control panel, and the server's IP never appears. Turn on with COMPOSE_PROFILES=tunnel and
+  # CLOUDFLARE_TUNNEL_TOKEN in .env. In Cloudflare, point the tunnel's public hostname at http://web:80.
+  tunnel:
+    image: docker.io/cloudflare/cloudflared:2026.10.7
+    profiles: [tunnel]
+    restart: always
+    logging: *logging
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on: [web]
+
+  # Temporary test link: prints a random https://....trycloudflare.com address (no account or domain needed).
+  # Find it with:  docker compose logs quick-link | grep trycloudflare.com   It changes every time this restarts.
+  quick-link:
+    image: docker.io/cloudflare/cloudflared:2026.10.7
+    profiles: [quicklink]
+    restart: always
+    logging: *logging
+    command: ["tunnel", "--no-autoupdate", "--url", "http://web:80"]
+    depends_on: [web]
+
+volumes:
+  db:
+  storage:
+  caddy_data:
+  caddy_config:
+  aakash_db:
+  aakash_storage:

@@ -1,0 +1,17 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.DS_Store
+uploads/
+# Secrets and environment configuration
+.env
+.env.*
+!.env.example
+# Private uploaded documents
+.private_storage/
+private_storage/
+# Annotated takeoff PDFs from isGeneratePdf=true
+output/

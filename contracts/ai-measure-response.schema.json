@@ -1,0 +1,34 @@
+{
+  "properties": {
+    "drawnFt": {
+      "title": "Drawnft",
+      "type": "number"
+    },
+    "lengthFt": {
+      "title": "Lengthft",
+      "type": "number"
+    },
+    "snappedPt": {
+      "items": {
+        "items": {
+          "type": "number"
+        },
+        "type": "array"
+      },
+      "title": "Snappedpt",
+      "type": "array"
+    },
+    "snappedCount": {
+      "title": "Snappedcount",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "drawnFt",
+    "lengthFt",
+    "snappedPt",
+    "snappedCount"
+  ],
+  "title": "MeasureResponse",
+  "type": "object"
+}

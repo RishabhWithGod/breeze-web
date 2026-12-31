@@ -1,0 +1,82 @@
+﻿<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <!--#head-->
+  </head>
+  <body>
+    <!--#header-->
+    <main id="main">
+      <section class="s-page-hero bp" style="padding-bottom:140px">
+        <span class="ticks-corner tl"></span>
+        <div class="s-wrap">
+          <div class="s-hero-copy" data-reveal>
+            <span class="eyebrow">Contact</span>
+            <h1 class="s-h1">Let's see Breeze.Ai <span class="live">on your work</span>.</h1>
+            <p class="s-lead">Book a demo, ask a question, or get help with your account. We're here Monday to Friday, 8 AM to 6 PM Eastern.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="s-section" style="padding-top:0;margin-top:-92px" id="demo">
+        <div class="s-wrap contact-grid">
+          <div class="contact-list" data-reveal>
+            <div class="card contact-item"><span class="ic soft">{{i:Mail:20}}</span><div><div class="k">Email</div><a href="mailto:info@breezeestimating.ai">info@breezeestimating.ai</a></div></div>
+            <div class="card contact-item"><span class="ic soft">{{i:Phone:20}}</span><div><div class="k">Phone</div><a href="tel:6145121635">(614) 512-1635</a></div></div>
+            <div class="card contact-item"><span class="ic soft">{{i:Clock:20}}</span><div><div class="k">Hours</div><b>Mon to Fri, 8 AM to 6 PM ET</b></div></div>
+            <div class="card contact-item"><span class="ic soft">{{i:MapPin:20}}</span><div><div class="k">Office</div><b>5605 Westerville Rd, Suite C<br />Westerville, OH 43081</b></div></div>
+            <div class="card" style="padding:24px;display:grid;gap:12px">
+              <h2 class="s-h3">In a 30-minute demo</h2>
+              <ul class="ticks">
+                <li>{{i:Check:16}}<span>An AI takeoff run on your own drawings</span></li>
+                <li>{{i:Check:16}}<span>Material lists and a priced estimate from it</span></li>
+                <li>{{i:Check:16}}<span>The proposal your client would receive</span></li>
+                <li>{{i:Check:16}}<span>The Field App, daily reports and time</span></li>
+              </ul>
+            </div>
+          </div>
+
+          <form class="card form-card" id="demo-form" data-endpoint="" novalidate data-reveal>
+            <div>
+              <h2 class="s-h3" style="font-size:24px">Request a demo</h2>
+              <p style="color:var(--text-2);margin-top:6px">Tell us a little about your shop and we'll reply within one business day.</p>
+            </div>
+            <div class="form-row">
+              <div class="field"><label for="f-name">Name</label><input class="input" id="f-name" name="name" autocomplete="name" required /></div>
+              <div class="field"><label for="f-company">Company</label><input class="input" id="f-company" name="company" autocomplete="organization" required /></div>
+            </div>
+            <div class="form-row">
+              <div class="field"><label for="f-email">Email</label><input class="input" id="f-email" name="email" type="email" autocomplete="email" required /></div>
+              <div class="field"><label for="f-phone">Phone <span class="opt">(optional)</span></label><input class="input" id="f-phone" name="phone" type="tel" autocomplete="tel" /></div>
+            </div>
+            <div class="field"><label for="f-size">Team size</label>
+              <select class="select" id="f-size" name="size"><option>1 to 5 people</option><option>6 to 20 people</option><option>21 to 50 people</option><option>More than 50 people</option></select>
+            </div>
+            <div class="field"><label for="f-msg">What would you like to see? <span class="opt">(optional)</span></label><textarea class="textarea" id="f-msg" name="message" rows="4" placeholder="The kind of work you bid, the tools you use today, anything you'd like us to cover."></textarea></div>
+            <div class="hp" aria-hidden="true"><label for="f-website">Website</label><input id="f-website" name="website" tabindex="-1" autocomplete="off" /></div>
+            <button class="btn btn-primary btn-lg btn-block" type="submit">Send request {{i:Send:18}}</button>
+            <p class="form-done" hidden>Thanks! Your email app should open with your request filled in. Just press send. If it doesn't open, email us at info@breezeestimating.ai.</p>
+          </form>
+        </div>
+      </section>
+
+      <section class="s-section alt" id="faq">
+        <div class="s-wrap narrow">
+          <div class="s-head center" data-reveal>
+            <span class="eyebrow">FAQs</span>
+            <h2 class="s-h2">Frequently asked questions.</h2>
+          </div>
+          <div class="faq" data-reveal>
+            <details><summary>How long does it take to get my team set up?{{i:Plus:20}}</summary><div><p>Most teams are working the same day. The sign-up wizard walks you through your company details, inviting your team and loading your price list, and you can start with sample data to learn your way around. We're happy to do a live walkthrough too.</p></div></details>
+            <details><summary>What drawings can I use?{{i:Plus:20}}</summary><div><p>PDF drawing sets, from a single sheet to the full package. Breeze.Ai sorts the sheets and reads the legend, lighting and power plans and panel schedules.</p></div></details>
+            <details><summary>Can I bring in my existing price list?{{i:Plus:20}}</summary><div><p>Yes. Import your materials, unit costs and labor hours from a CSV file, or start from the sample list and edit it.</p></div></details>
+            <details><summary>How accurate is the AI takeoff?{{i:Plus:20}}</summary><div><p>It shows how confident it is about every item and puts the uncertain ones first, so your estimator can check them. Nothing is priced until someone on your team signs off, and you can measure or add anything by hand on the PDF.</p></div></details>
+            <details><summary>Can I try Breeze.Ai before I commit?{{i:Plus:20}}</summary><div><p>Yes. Every plan starts with a {{trialDays}}-day trial, and we're glad to give you a personal demo first. <a href="/pricing/">See pricing</a>.</p></div></details>
+            <details><summary>Does it work with QuickBooks?{{i:Plus:20}}</summary><div><p>Breeze.Ai exports customers, invoices and supplier bills in QuickBooks Online's own import format.</p></div></details>
+            <details><summary>How is my data kept safe?{{i:Plus:20}}</summary><div><p>Your data is encrypted in transit, and each company's data is kept separate from every other company's. Your drawings, prices and bids belong to you, and we never sell them. Our <a href="/terms-of-service/">Terms of Service</a> explain the details.</p></div></details>
+          </div>
+        </div>
+      </section>
+    </main>
+    <!--#footer-->
+  </body>
+</html>

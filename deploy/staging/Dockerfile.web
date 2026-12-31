@@ -1,0 +1,24 @@
+# Breeze web app, built against the API at /api and served by Caddy (which also does HTTPS).
+FROM docker.io/library/node:22-bookworm-slim AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY index.html tsconfig.json vite.config.ts ./
+COPY src src
+# Which takeoff AIs the upload dialog offers. Live builds with AI_ENGINES=prebuilt.
+ARG AI_ENGINES=prebuilt,custom
+# SIGNUP=off removes sign-up: no "create your account" link and no sign-up page.
+ARG SIGNUP=on
+# Address suggestions on address fields (Google Places API (New) browser key). Empty: plain address fields.
+ARG GOOGLE_PLACES_KEY=
+# ROLE_PREVIEW=on lets owners and admins preview other roles from the profile menu (staging only). Off by default,
+# so a live server never shows it.
+ARG ROLE_PREVIEW=off
+# ENGINE_PICKER=on shows the "Which AI should read it?" choice (staging only). Off: every takeoff uses the prebuilt AI
+# and no engine name is shown.
+ARG ENGINE_PICKER=off
+RUN VITE_API_URL=/api VITE_AI_ENGINES=$AI_ENGINES VITE_SIGNUP=$SIGNUP VITE_GOOGLE_PLACES_KEY=$GOOGLE_PLACES_KEY VITE_ROLE_PREVIEW=$ROLE_PREVIEW VITE_ENGINE_PICKER=$ENGINE_PICKER npm run build
+
+FROM docker.io/library/caddy:2.10-alpine
+COPY --from=build /app/dist /srv
+COPY deploy/staging/Caddyfile /etc/caddy/Caddyfile

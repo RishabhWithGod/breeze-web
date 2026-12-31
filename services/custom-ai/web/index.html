@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Breeze Custom AI</title>
+<style>
+/* Fully self-contained: no fonts, scripts or styles from outside this server. */
+:root {
+  --bg: #f3f5f7; --panel: #ffffff; --ink: #17212b; --ink-2: #566472; --line: #d8dee4; --soft: #eef2f5;
+  --accent: #0b6fa4; --accent-tint: #e2f0f8; --good: #17803d; --good-tint: #e3f4e8; --bad: #c0362c; --bad-tint: #fbe7e5;
+  --warn: #9a6200; --warn-tint: #fdf1dc;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1419; --panel: #151d24; --ink: #e2e8ed; --ink-2: #9aa8b4; --line: #2a3641; --soft: #1b252e;
+    --accent: #4fb6e8; --accent-tint: #13303e; --good: #4cc274; --good-tint: #133022; --bad: #ff7b6c; --bad-tint: #3a1c19;
+    --warn: #e3a843; --warn-tint: #352710; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1419; --panel: #151d24; --ink: #e2e8ed; --ink-2: #9aa8b4; --line: #2a3641; --soft: #1b252e;
+  --accent: #4fb6e8; --accent-tint: #13303e; --good: #4cc274; --good-tint: #133022; --bad: #ff7b6c; --bad-tint: #3a1c19;
+  --warn: #e3a843; --warn-tint: #352710; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 6px 12px; }
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.on { background: var(--accent-tint); border-color: var(--accent); color: var(--accent); }
+button:disabled { opacity: .5; cursor: default; }
+img.sym { image-rendering: auto; background: #fff; border: 1px solid var(--line); border-radius: 4px; }
+.app { display: grid; grid-template-columns: 280px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: 100%; }
+header { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 10px 18px; border-bottom: 1px solid var(--line); background: var(--panel); }
+header h1 { font-size: 17px; margin: 0; }
+header .tag { font: 12px var(--mono); color: var(--good); border: 1px solid currentColor; border-radius: 4px; padding: 2px 6px; }
+header .sp { flex: 1; }
+header .ver { font: 12px var(--mono); color: var(--ink-2); }
+aside { border-right: 1px solid var(--line); background: var(--panel); padding: 14px; overflow: auto; display: flex; flex-direction: column; gap: 14px; }
+aside .actions { display: grid; gap: 8px; }
+aside label.chk { display: flex; gap: 6px; align-items: center; color: var(--ink-2); font-size: 13px; }
+.jobs { display: grid; gap: 4px; }
+.job { text-align: left; display: grid; gap: 2px; border-color: transparent; }
+.job.cur { background: var(--accent-tint); border-color: var(--accent); }
+.job .n { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.job .s { font-size: 12px; color: var(--ink-2); }
+main { overflow: auto; padding: 18px 22px 40px; min-width: 0; }
+.empty { color: var(--ink-2); max-width: 60ch; }
+.empty h2 { color: var(--ink); }
+.tabs { display: flex; gap: 6px; margin: 12px 0 16px; flex-wrap: wrap; }
+.bar { height: 8px; background: var(--soft); border-radius: 4px; overflow: hidden; max-width: 420px; }
+.bar > div { height: 100%; background: var(--accent); transition: width .3s; }
+table { border-collapse: collapse; width: 100%; background: var(--panel); border: 1px solid var(--line); }
+th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+th { font: 600 11px/1.3 var(--mono); text-transform: uppercase; letter-spacing: .05em; color: var(--ink-2); background: var(--soft); }
+td.num { font: 13px var(--mono); text-align: right; white-space: nowrap; }
+th.num { text-align: right; }
+.pill { display: inline-block; font: 12px var(--mono); padding: 1px 7px; border-radius: 10px; border: 1px solid currentColor; white-space: nowrap; }
+.pill.good { color: var(--good); background: var(--good-tint); }
+.pill.bad { color: var(--bad); background: var(--bad-tint); }
+.pill.warn { color: var(--warn); background: var(--warn-tint); }
+.note { background: var(--accent-tint); border: 1px solid var(--accent); border-radius: 8px; padding: 10px 14px; margin: 12px 0; max-width: 80ch; }
+.note.warn { background: var(--warn-tint); border-color: var(--warn); }
+.note.good { background: var(--good-tint); border-color: var(--good); }
+.note.bad { background: var(--bad-tint); border-color: var(--bad); }
+.warnings { margin: 12px 0; padding-left: 18px; color: var(--ink-2); font-size: 13px; }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+/* sheet viewer */
+.tools { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+.tools .sep { width: 1px; height: 24px; background: var(--line); margin: 0 4px; }
+.viewer { position: relative; user-select: none; overflow: auto; border: 1px solid var(--line); background: #fff; height: calc(100vh - 260px); min-height: 360px; }
+.stage { position: relative; transform-origin: 0 0; }
+.stage img { display: block; user-select: none; -webkit-user-drag: none; }
+.stage svg { position: absolute; inset: 0; }
+.mark { fill: transparent; stroke-width: 2; cursor: pointer; }
+.mark.no { stroke-dasharray: 4 3; }
+.mark.sel { stroke-width: 4; }
+.hint { color: var(--ink-2); font-size: 13px; margin: 0 0 8px; }
+.pop { position: fixed; z-index: 10; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.18); padding: 10px; display: grid; gap: 8px; width: 240px; }
+.pop .row { display: flex; gap: 6px; }
+/* picture check */
+.pc { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 18px; }
+.pc .list { display: grid; gap: 6px; align-content: start; }
+.pc .list button { display: grid; grid-template-columns: 44px 1fr; gap: 8px; text-align: left; align-items: center; }
+.pc .list button.cur { background: var(--accent-tint); border-color: var(--accent); }
+.pc .target { display: flex; gap: 16px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin-bottom: 12px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.card { background: var(--panel); border: 2px solid var(--line); border-radius: 8px; padding: 8px; display: grid; gap: 6px; }
+.card:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+.card.yes { border-color: var(--good); background: var(--good-tint); }
+.card.no { border-color: var(--bad); background: var(--bad-tint); }
+.card img { width: 100%; height: 110px; object-fit: contain; background: #fff; border-radius: 4px; }
+.card .row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.card .meta { font: 11px var(--mono); color: var(--ink-2); display: flex; justify-content: space-between; }
+@media (max-width: 860px) {
+  .app { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr; }
+  aside { border-right: 0; border-bottom: 1px solid var(--line); max-height: 40vh; }
+  main { padding: 14px 16px 40px; }
+  .pc { grid-template-columns: 1fr; }
+  table { font-size: 13px; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Breeze Custom AI</h1>
+    <span class="tag">runs on this server · no outside services</span>
+    <span class="sp"></span>
+    <span class="ver" id="ver"></span>
+  </header>
+  <aside>
+    <div class="actions">
+      <button class="primary" id="upload">Upload a drawing PDF</button>
+      <input type="file" id="file" accept="application/pdf,.pdf" hidden>
+      <button id="sample">Make a test drawing</button>
+      <label class="chk"><input type="checkbox" id="scanned"> make it look scanned</label>
+    </div>
+    <div>
+      <div class="hint">Drawings</div>
+      <div class="jobs" id="jobs"></div>
+    </div>
+  </aside>
+  <main id="main"></main>
+</div>
+<div class="pop" id="pop" hidden></div>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const COLORS = ['#2563eb', '#16a34a', '#d97706', '#dc2626', '#7c3aed', '#0891b2', '#db2777', '#65a30d', '#ea580c', '#475569', '#0d9488', '#9333ea'];
+
+const st = { jobs: [], id: null, job: null, tab: 'counts', page: null, zoom: 0.5, tool: 'select', sel: null,
+             pts: [], drag: null, pcSym: null, pcOnlyOpen: false, addSym: null, busy: '' };
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { headers: opts.body && !(opts.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}, ...opts });
+  const data = r.headers.get('content-type')?.includes('json') ? await r.json() : null;
+  if (!r.ok) throw new Error(data?.detail ? (typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail)) : r.statusText);
+  return data;
+}
+
+/* ------------------------------------------------------------------ derived data */
+function symbols(job) {
+  const res = job.result; if (!res) return [];
+  const rv = job.reviews || { verdicts: {}, added: [], names: {} };
+  const out = [];
+  const push = (id, name, legend, items) => {
+    const v = (it) => rv.verdicts[it.id]?.verdict;
+    const added = rv.added.filter((a) => a.symbolId === id);
+    const yes = items.filter((it) => v(it) === 'yes').length, no = items.filter((it) => v(it) === 'no').length;
+    out.push({ id, name: rv.names?.[id] || name, legend, items, added, yes, no,
+               final: items.length - no + added.length, color: COLORS[out.length % COLORS.length],
+               conf: items.length ? items.reduce((a, b) => a + b.confidence, 0) / items.length : null });
+  };
+  for (const l of res.legend) push(l.symbolId, l.text, l, res.items.filter((i) => i.symbolId === l.symbolId));
+  for (const s of res.similar || []) push(s.symbolId, s.items[0]?.name || `Selected symbol`, { page: s.example.page, bboxPt: s.example.bboxPt, kind: 'other' }, s.items);
+  return out;
+}
+const cropUrl = (page, b, pad = 10) => `/api/jobs/${st.id}/crop.png?page=${page}&x0=${b[0].toFixed(1)}&y0=${b[1].toFixed(1)}&x1=${b[2].toFixed(1)}&y1=${b[3].toFixed(1)}&pad=${pad}`;
+
+/* ------------------------------------------------------------------ jobs list */
+async function loadJobs() {
+  st.jobs = await api('/api/jobs');
+  $('#jobs').innerHTML = st.jobs.length ? st.jobs.map((j) => `
+    <button class="job ${j.id === st.id ? 'cur' : ''}" data-id="${j.id}">
+      <span class="n">${esc(j.name)}</span>
+      <span class="s">${j.status === 'done' ? 'Ready' : j.status === 'failed' ? 'Could not read' : `${esc(j.stage)} · ${j.progress}%`}</span>
+    </button>`).join('') : '<div class="hint">Nothing yet.</div>';
+}
+$('#jobs').addEventListener('click', (e) => { const b = e.target.closest('.job'); if (b) openJob(b.dataset.id); });
+$('#upload').onclick = () => $('#file').click();
+$('#file').onchange = async () => {
+  const f = $('#file').files[0]; if (!f) return;
+  const fd = new FormData(); fd.append('file', f);
+  $('#upload').disabled = true; $('#upload').textContent = 'Uploading…';
+  try { const r = await api('/api/jobs', { method: 'POST', body: fd }); await openJob(r.id); }
+  catch (e) { alert(e.message); }
+  finally { $('#upload').disabled = false; $('#upload').textContent = 'Upload a drawing PDF'; $('#file').value = ''; }
+};
+$('#sample').onclick = async () => {
+  const r = await api('/api/samples', { method: 'POST', body: JSON.stringify({ scanned: $('#scanned').checked }) });
+  await openJob(r.id);
+};
+
+let pollTimer = null;
+async function openJob(id) {
+  if (st.id !== id) Object.assign(st, { id, tab: 'counts', page: null, sel: null, pts: [], pcSym: null });
+  st.job = await api(`/api/jobs/${id}`);
+  await loadJobs();
+  render();
+  clearTimeout(pollTimer);
+  if (['queued', 'running'].includes(st.job.meta.status)) pollTimer = setTimeout(() => openJob(id), 1500);
+}
+async function refresh() { st.job = await api(`/api/jobs/${st.id}`); render(); }
+
+/* ------------------------------------------------------------------ main view */
+function render() {
+  const m = $('#main');
+  hidePop();
+  if (!st.job) {
+    m.innerHTML = `<div class="empty"><h2>Count electrical symbols on drawing PDFs</h2>
+      <p>Upload a plan set, or make a test drawing where we already know the right answer. The AI reads the symbol legend,
+      finds every copy of each symbol on the plan sheets, and shows you what it found so you can check it.</p>
+      <p>Everything runs on this server. Nothing is sent to any outside service.</p></div>`;
+    return;
+  }
+  const { meta, result } = st.job;
+  let h = `<h2 style="margin:0">${esc(meta.name)}</h2>`;
+  if (meta.status === 'failed') {
+    m.innerHTML = h + `<div class="note bad">This file couldn't be read: ${esc(meta.error)}</div>`;
+    return;
+  }
+  if (!result) {
+    m.innerHTML = h + `<p class="hint">${esc(meta.stage)}…</p><div class="bar"><div style="width:${meta.progress}%"></div></div>`;
+    return;
+  }
+  h += `<div class="hint">${result.sheets.length} pages · read in ${(result.stats.ms / 1000).toFixed(1)} s · ${esc(result.modelVersion)}</div>`;
+  h += `<div class="tabs">${[['counts', 'Counts'], ['check', 'Picture check'], ['sheets', 'Sheets']].map(([k, l]) =>
+    `<button class="${st.tab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}
+    <span style="flex:1"></span>
+    <a href="/api/jobs/${st.id}/result.json"><button>Download result</button></a>
+    <a href="/api/jobs/${st.id}/labels"><button>Download checked labels</button></a></div>`;
+  m.innerHTML = h + `<div id="tab"></div>`;
+  m.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { st.tab = b.dataset.tab; render(); });
+  ({ counts: renderCounts, check: renderCheck, sheets: renderSheets })[st.tab]($('#tab'));
+}
+
+function renderCounts(el) {
+  const syms = symbols(st.job), t = st.job.test, res = st.job.result;
+  let h = '';
+  if (t) {
+    h += t.exact ? `<div class="note good"><b>Test passed.</b> Every symbol on this test drawing was counted correctly, with nothing extra.</div>`
+                 : `<div class="note bad"><b>Test found mistakes.</b> ${t.mistakes.length} mark${t.mistakes.length === 1 ? '' : 's'} wrong. The table shows which symbols.</div>`;
+  }
+  if (!syms.length) h += `<div class="note warn">No symbol legend was found. Open <b>Sheets</b>, pick <b>Find similar</b>, and drag a box around one example of a symbol. The AI finds the rest.</div>`;
+  const trow = (s) => t?.rows.find((r) => r.description.toUpperCase() === (s.legend?.text || '').toUpperCase());
+  h += `<table><thead><tr><th>Symbol</th><th>Description</th><th class="num">AI found</th><th class="num">Checked</th><th class="num">Added</th><th class="num">Count</th><th class="num">Confidence</th>${t ? '<th class="num">Right answer</th>' : ''}</tr></thead><tbody>`;
+  for (const s of syms) {
+    const r = trow(s);
+    const conf = s.conf == null ? '—' : `<span class="pill ${s.conf >= .9 ? 'good' : s.conf >= .6 ? 'warn' : 'bad'}">${Math.round(s.conf * 100)}%</span>`;
+    h += `<tr><td>${s.legend?.bboxPt ? `<img class="sym" height="36" src="${cropUrl(s.legend.page, s.legend.bboxPt, 4)}" alt="">` : ''}</td>
+      <td><span class="swatch" style="background:${s.color}"></span>${esc(s.name)}</td>
+      <td class="num">${s.items.length}</td><td class="num">${s.yes + s.no ? `${s.yes} ✓ ${s.no} ✗` : '—'}</td>
+      <td class="num">${s.added.length || '—'}</td><td class="num"><b>${s.final}</b></td><td class="num">${conf}</td>
+      ${t ? `<td class="num">${r ? `${r.expected} ${r.pass ? '<span class="pill good">match</span>' : `<span class="pill bad">${r.missed ? `${r.missed} missed` : ''}${r.missed && r.extra ? ', ' : ''}${r.extra ? `${r.extra} extra` : ''}</span>`}` : '—'}</td>` : ''}</tr>`;
+  }
+  h += `</tbody></table>`;
+  if (res.warnings.length) h += `<ul class="warnings">${res.warnings.map((w) => `<li>${w.page ? `Page ${w.page}: ` : ''}${esc(w.message)}</li>`).join('')}</ul>`;
+  h += `<p class="hint" style="margin-top:14px">Sheets: ${res.sheets.map((s) => `${esc(s.sheetNumber || 'p' + s.page)} ${esc(s.title || '')} (${s.source}${s.counted ? ', counted' : ''}${s.viewports[0]?.scale?.text ? ', ' + esc(s.viewports[0].scale.text) : ''})`).join(' · ')}</p>`;
+  el.innerHTML = h;
+}
+
+/* ------------------------------------------------------------------ picture check */
+function renderCheck(el) {
+  const syms = symbols(st.job).filter((s) => s.items.length);
+  if (!syms.length) { el.innerHTML = '<p class="hint">Nothing to check yet.</p>'; return; }
+  if (!syms.find((s) => s.id === st.pcSym)) st.pcSym = syms[0].id;
+  const cur = syms.find((s) => s.id === st.pcSym);
+  const v = (it) => st.job.reviews.verdicts[it.id]?.verdict;
+  const done = cur.items.filter(v).length;
+  const items = cur.items.filter((it) => !st.pcOnlyOpen || !v(it)).sort((a, b) => a.confidence - b.confidence);
+  el.innerHTML = `<div class="pc">
+    <div class="list">${syms.map((s) => `<button data-sym="${s.id}" class="${s.id === st.pcSym ? 'cur' : ''}">
+      ${s.legend?.bboxPt ? `<img class="sym" width="44" height="36" style="object-fit:contain" src="${cropUrl(s.legend.page, s.legend.bboxPt, 4)}" alt="">` : '<span></span>'}
+      <span><b>${esc(s.name)}</b><br><span class="hint">${s.items.filter(v).length} of ${s.items.length} checked</span></span></button>`).join('')}</div>
+    <div>
+      <div class="target">
+        ${cur.legend?.bboxPt ? `<img class="sym" style="height:90px" src="${cropUrl(cur.legend.page, cur.legend.bboxPt, 6)}" alt="">` : ''}
+        <div><b>Does each picture below show this symbol?</b><br>
+        <span class="hint">Tap <b>Yes</b> if it's the same drawing as the legend picture, even with a wire or line running into it.
+        Tap <b>No</b> if it's a different symbol, part of a word, or nothing. Keyboard: Y and N, arrows to move. Least sure ones come first.</span><br>
+        <span class="hint">${done} of ${cur.items.length} checked.</span>
+        <label class="chk" style="display:inline-flex;gap:6px;margin-left:8px"><input type="checkbox" id="onlyOpen" ${st.pcOnlyOpen ? 'checked' : ''}> only unchecked</label></div>
+      </div>
+      <div class="grid">${items.map((it) => `<div class="card ${v(it) || ''}" tabindex="0" data-id="${it.id}">
+        <img loading="lazy" src="${cropUrl(it.page, it.bboxPt, 10)}" alt="">
+        <div class="meta"><span>page ${it.page}</span><span>${Math.round(it.confidence * 100)}%</span></div>
+        <div class="row"><button data-v="yes">Yes</button><button data-v="no">No</button></div></div>`).join('')}</div>
+    </div></div>`;
+  el.querySelectorAll('[data-sym]').forEach((b) => b.onclick = () => { st.pcSym = b.dataset.sym; render(); });
+  $('#onlyOpen').onchange = (e) => { st.pcOnlyOpen = e.target.checked; render(); };
+  const grid = el.querySelector('.grid');
+  grid.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-v]'); if (!b) return;
+    const card = b.closest('.card'); verdict(card, b.dataset.v);
+  });
+  grid.addEventListener('keydown', (e) => {
+    const card = e.target.closest('.card'); if (!card) return;
+    const k = e.key.toLowerCase();
+    if (k === 'y' || k === 'n') { e.preventDefault(); verdict(card, k === 'y' ? 'yes' : 'no', true); }
+    if (e.key === 'ArrowRight') card.nextElementSibling?.focus();
+    if (e.key === 'ArrowLeft') card.previousElementSibling?.focus();
+  });
+  grid.querySelector('.card')?.focus({ preventScroll: true });
+}
+async function verdict(card, v, advance) {
+  const id = card.dataset.id;
+  const cur = st.job.reviews.verdicts[id]?.verdict;
+  const next = cur === v ? null : v;
+  card.classList.remove('yes', 'no'); if (next) card.classList.add(next);
+  st.job.reviews = await api(`/api/jobs/${st.id}/verdicts`, { method: 'POST', body: JSON.stringify({ itemId: id, verdict: next }) });
+  if (advance) card.nextElementSibling?.focus();
+  const sym = symbols(st.job).find((s) => s.id === st.pcSym);
+  const counter = document.querySelector(`[data-sym="${st.pcSym}"] .hint`);
+  if (counter && sym) counter.textContent = `${sym.items.filter((it) => st.job.reviews.verdicts[it.id]).length} of ${sym.items.length} checked`;
+}
+
+/* ------------------------------------------------------------------ sheets */
+function renderSheets(el) {
+  const res = st.job.result;
+  const pages = res.sheets;
+  if (st.page == null) st.page = (pages.find((s) => s.counted) || pages[0]).page;
+  const syms = symbols(st.job);
+  if (!st.addSym && syms.length) st.addSym = syms[0].id;
+  const toolHelp = {
+    select: 'Click a box to see it up close and mark it right or wrong.',
+    similar: 'Drag a box around one example of a symbol. The AI finds every other copy on the counted sheets.',
+    add: 'Pick which symbol, then drag a box around a copy the AI missed.',
+    measure: 'Click along a run, point by point. Double-click to finish. Clicks snap to drawn lines.',
+    scale: 'Click two points a known distance apart (for example both ends of a dimension), then type the distance.',
+  };
+  el.innerHTML = `<div class="tools">
+      <select id="pg">${pages.map((s) => `<option value="${s.page}" ${s.page === st.page ? 'selected' : ''}>${esc(s.sheetNumber || 'Page ' + s.page)} ${esc(s.title || '')}</option>`).join('')}</select>
+      <span class="sep"></span>
+      ${[['select', 'Select'], ['similar', 'Find similar'], ['add', 'Add missed'], ['measure', 'Measure'], ['scale', 'Set scale']].map(([k, l]) =>
+        `<button data-tool="${k}" class="${st.tool === k ? 'on' : ''}">${l}</button>`).join('')}
+      ${st.tool === 'add' ? `<select id="addSym">${syms.map((s) => `<option value="${s.id}" ${s.id === st.addSym ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>` : ''}
+      <span class="sep"></span>
+      <button id="zo">−</button><button id="zi">+</button><span class="hint" style="margin:0">${Math.round(st.zoom * 100)}%</span>
+      <span class="hint" style="margin:0 0 0 8px" id="busy">${esc(st.busy)}</span>
+    </div>
+    <p class="hint">${toolHelp[st.tool]}</p>
+    <div class="viewer" id="viewer"><div class="stage" id="stage"></div></div>`;
+  $('#pg').onchange = (e) => { st.page = +e.target.value; st.pts = []; render(); };
+  el.querySelectorAll('[data-tool]').forEach((b) => b.onclick = () => { st.tool = b.dataset.tool; st.pts = []; render(); });
+  if ($('#addSym')) $('#addSym').onchange = (e) => st.addSym = e.target.value;
+  $('#zi').onclick = () => { st.zoom = Math.min(3, st.zoom * 1.25); render(); };
+  $('#zo').onclick = () => { st.zoom = Math.max(0.15, st.zoom / 1.25); render(); };
+  drawStage();
+}
+
+function drawStage() {
+  const sheet = st.job.result.sheets.find((s) => s.page === st.page);
+  const [w, h] = sheet.sizePt;
+  const syms = symbols(st.job);
+  const rv = st.job.reviews;
+  const stage = $('#stage');
+  stage.style.width = `${w * st.zoom}px`; stage.style.height = `${h * st.zoom}px`;
+  let svg = `<svg viewBox="0 0 ${w} ${h}" width="${w * st.zoom}" height="${h * st.zoom}">`;
+  for (const s of syms) {
+    for (const it of s.items.filter((i) => i.page === st.page)) {
+      const b = it.bboxPt, v = rv.verdicts[it.id]?.verdict;
+      svg += `<rect class="mark ${v || ''} ${st.sel === it.id ? 'sel' : ''}" data-id="${it.id}" x="${b[0] - 2}" y="${b[1] - 2}" width="${b[2] - b[0] + 4}" height="${b[3] - b[1] + 4}" stroke="${v === 'no' ? 'var(--bad)' : s.color}"><title>${esc(s.name)} · ${Math.round(it.confidence * 100)}%</title></rect>`;
+    }
+    for (const a of s.added.filter((a) => a.page === st.page)) {
+      const b = a.bboxPt;
+      svg += `<rect class="mark" data-added="${a.id}" x="${b[0]}" y="${b[1]}" width="${b[2] - b[0]}" height="${b[3] - b[1]}" stroke="${s.color}" stroke-dasharray="1 3" stroke-width="3"><title>Added by you: ${esc(s.name)}</title></rect>`;
+    }
+  }
+  if (st.pts.length) {
+    svg += `<polyline points="${st.pts.map((p) => p.join(',')).join(' ')}" fill="none" stroke="#e11d48" stroke-width="2.5"/>`;
+    for (const p of st.pts) svg += `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="#e11d48"/>`;
+  }
+  svg += `<rect id="dragbox" visibility="hidden" fill="rgba(37,99,235,.12)" stroke="#2563eb" stroke-dasharray="4 3"/>`;
+  svg += '</svg>';
+  const img = stage.querySelector('img') || Object.assign(document.createElement('img'), { alt: '' });
+  const src = `/api/jobs/${st.id}/pages/${st.page}.png`;
+  if (!img.src.endsWith(src)) img.src = src;
+  img.style.width = `${w * st.zoom}px`; img.style.height = `${h * st.zoom}px`;
+  stage.innerHTML = '';
+  stage.append(img);
+  stage.insertAdjacentHTML('beforeend', svg);
+  wireStage(stage, w, h);
+}
+
+function toPt(e, stage) {
+  const r = stage.getBoundingClientRect();
+  return [+((e.clientX - r.left) / st.zoom).toFixed(1), +((e.clientY - r.top) / st.zoom).toFixed(1)];
+}
+function wireStage(stage) {
+  const svg = stage.querySelector('svg');
+  svg.onpointerdown = (e) => {
+    if (st.tool === 'similar' || st.tool === 'add') {
+      st.drag = { a: toPt(e, stage), b: toPt(e, stage) };
+      svg.setPointerCapture(e.pointerId);
+    }
+  };
+  svg.onpointermove = (e) => {
+    if (!st.drag) return;
+    st.drag.b = toPt(e, stage);
+    const [a, b] = [st.drag.a, st.drag.b], r = svg.querySelector('#dragbox');
+    r.setAttribute('x', Math.min(a[0], b[0])); r.setAttribute('y', Math.min(a[1], b[1]));
+    r.setAttribute('width', Math.abs(a[0] - b[0])); r.setAttribute('height', Math.abs(a[1] - b[1]));
+    r.setAttribute('visibility', 'visible');
+  };
+  svg.onpointerup = async (e) => {
+    if (!st.drag) return;
+    const { a, b } = st.drag; st.drag = null;
+    const box = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+    if (box[2] - box[0] < 4 || box[3] - box[1] < 4) { drawStage(); return; }
+    if (st.tool === 'similar') {
+      setBusy('Looking for copies…');
+      try {
+        const r = await api(`/api/jobs/${st.id}/similar`, { method: 'POST', body: JSON.stringify({ page: st.page, bboxPt: box }) });
+        await refresh();
+        setBusy(`Found ${r.items.length}. It's listed under Counts as "${r.items[0]?.name || 'Selected symbol'}".`);
+      } catch (err) { setBusy(''); alert(err.message); }
+    } else {
+      st.job.reviews = await api(`/api/jobs/${st.id}/added`, { method: 'POST', body: JSON.stringify({ symbolId: st.addSym, page: st.page, bboxPt: box }) });
+      drawStage();
+    }
+  };
+  svg.onclick = async (e) => {
+    const p = toPt(e, stage);
+    if (st.tool === 'select') {
+      const id = e.target.dataset?.id, add = e.target.dataset?.added;
+      if (id) { st.sel = id; drawStage(); showPop(e, id); }
+      else if (add && confirm('Remove this mark you added?')) {
+        st.job.reviews = await api(`/api/jobs/${st.id}/added/${add}`, { method: 'DELETE' }); drawStage();
+      } else { st.sel = null; hidePop(); drawStage(); }
+    } else if (st.tool === 'measure') {
+      st.pts.push(p); drawStage();
+    } else if (st.tool === 'scale') {
+      st.pts.push(p); drawStage();
+      if (st.pts.length === 2) {
+        const ft = parseFloat(prompt('How many feet apart are these two points?') || '');
+        if (ft > 0) {
+          try { const r = await api(`/api/jobs/${st.id}/scale`, { method: 'POST', body: JSON.stringify({ page: st.page, pointsPt: st.pts, feet: ft }) });
+                setBusy(`Scale set: 1 inch on paper = ${(r.ftPerPt * 72).toFixed(2)} ft`); } catch (err) { alert(err.message); }
+        }
+        st.pts = []; drawStage();
+      }
+    }
+  };
+  svg.ondblclick = async () => {
+    if (st.tool !== 'measure') return;
+    const pts = st.pts.filter((p, i, a) => i === 0 || p[0] !== a[i - 1][0] || p[1] !== a[i - 1][1]);
+    if (pts.length < 2) return;
+    try {
+      const r = await api(`/api/jobs/${st.id}/measure`, { method: 'POST', body: JSON.stringify({ page: st.page, pointsPt: pts }) });
+      st.pts = r.snappedPt; drawStage();
+      setBusy(`Length: ${r.lengthFt.toFixed(1)} ft (${r.snappedCount} of ${pts.length} clicks snapped to lines)`);
+      st.pts = [];
+    } catch (err) { alert(err.message); st.pts = []; drawStage(); }
+  };
+}
+function setBusy(t) { st.busy = t; const b = $('#busy'); if (b) b.textContent = t; }
+
+function showPop(e, id) {
+  const syms = symbols(st.job);
+  const s = syms.find((s) => s.items.some((i) => i.id === id)); const it = s.items.find((i) => i.id === id);
+  const v = st.job.reviews.verdicts[id]?.verdict;
+  const pop = $('#pop');
+  pop.innerHTML = `<b>${esc(s.name)}</b>
+    <div class="row" style="align-items:center">
+      ${s.legend?.bboxPt ? `<img class="sym" style="height:60px" src="${cropUrl(s.legend.page, s.legend.bboxPt, 4)}" alt="legend">` : ''}
+      <span class="hint">vs</span><img class="sym" style="height:60px" src="${cropUrl(it.page, it.bboxPt, 8)}" alt="found"></div>
+    <span class="hint">Confidence ${Math.round(it.confidence * 100)}%${it.tags?.circuit ? ` · circuit ${esc(it.tags.circuit)}` : ''}</span>
+    <div class="row"><button data-v="yes" class="${v === 'yes' ? 'on' : ''}">Yes, same</button><button data-v="no" class="${v === 'no' ? 'on' : ''}">No</button></div>`;
+  pop.hidden = false;
+  pop.style.left = `${Math.min(window.innerWidth - 260, e.clientX + 12)}px`;
+  pop.style.top = `${Math.min(window.innerHeight - 220, e.clientY + 12)}px`;
+  pop.querySelectorAll('[data-v]').forEach((b) => b.onclick = async () => {
+    const next = v === b.dataset.v ? null : b.dataset.v;
+    st.job.reviews = await api(`/api/jobs/${st.id}/verdicts`, { method: 'POST', body: JSON.stringify({ itemId: id, verdict: next }) });
+    hidePop(); drawStage();
+  });
+}
+function hidePop() { const p = $('#pop'); if (p) p.hidden = true; }
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { hidePop(); st.pts = []; if (st.tab === 'sheets' && st.job?.result) drawStage(); } });
+
+api('/api/health').then((h) => $('#ver').textContent = h.model).catch(() => {});
+loadJobs().then(() => { if (st.jobs[0]) openJob(st.jobs[0].id); else render(); });
+</script>
+</body>
+</html>

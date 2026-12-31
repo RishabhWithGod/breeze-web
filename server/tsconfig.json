@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "resolveJsonModule": true,
+    "noEmit": true,
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["../src/*"],
+      "@shared/*": ["../src/api/*"]
+    },
+    "types": ["node"]
+  },
+  "include": ["src", "test", "../src/api/types.ts", "../src/api/calc.ts", "../src/api/seed.ts", "../src/api/seedCommercial.ts", "../src/lib/format.ts", "../src/lib/places.ts"]
+}

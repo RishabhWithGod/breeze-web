@@ -1,0 +1,69 @@
+{
+  "properties": {
+    "pdfKey": {
+      "title": "Pdfkey",
+      "type": "string"
+    },
+    "bucket": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Bucket"
+    },
+    "page": {
+      "title": "Page",
+      "type": "integer"
+    },
+    "pointsPt": {
+      "items": {
+        "items": {
+          "type": "number"
+        },
+        "type": "array"
+      },
+      "minItems": 2,
+      "title": "Pointspt",
+      "type": "array"
+    },
+    "ftPerPt": {
+      "exclusiveMinimum": 0,
+      "title": "Ftperpt",
+      "type": "number"
+    },
+    "snap": {
+      "default": true,
+      "title": "Snap",
+      "type": "boolean"
+    },
+    "snapTolPt": {
+      "default": 6.0,
+      "title": "Snaptolpt",
+      "type": "number"
+    },
+    "extraFt": {
+      "default": 0.0,
+      "description": "Drops, makeup, etc., added after the drawn length",
+      "title": "Extraft",
+      "type": "number"
+    },
+    "wastePct": {
+      "default": 0.0,
+      "title": "Wastepct",
+      "type": "number"
+    }
+  },
+  "required": [
+    "pdfKey",
+    "page",
+    "pointsPt",
+    "ftPerPt"
+  ],
+  "title": "MeasureRequest",
+  "type": "object"
+}

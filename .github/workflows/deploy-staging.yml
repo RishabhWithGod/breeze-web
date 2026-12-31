@@ -1,0 +1,49 @@
+# Deploys to the STAGING site. The server only accepts this key for running the staging copy's deploy/staging/update.sh
+# (as the cPanel account breezestg). Secrets: SERVER_HOST, SERVER_HOST_KEY and STAGING_SSH_KEY.
+name: Deploy staging
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Branch to deploy to staging
+        default: main
+        required: true
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 40
+    steps:
+      - name: Deploy over SSH
+        env:
+          HOST: ${{ secrets.SERVER_HOST }}
+          HOST_KEY: ${{ secrets.SERVER_HOST_KEY }}
+          KEY: ${{ secrets.STAGING_SSH_KEY }}
+          SSH_USER: ${{ vars.STAGING_SSH_USER || 'breezestg' }}
+          BRANCH: ${{ inputs.branch || github.ref_name }}
+        run: |
+          if [ -z "$HOST" ] || [ -z "$HOST_KEY" ] || [ -z "$KEY" ]; then
+            echo "Add the SERVER_HOST, SERVER_HOST_KEY and STAGING_SSH_KEY secrets first."
+            exit 1
+          fi
+          install -m 700 -d ~/.ssh
+          if printf '%s' "$KEY" | grep -q -- '-----BEGIN'; then
+            printf '%s\n' "$KEY" | tr -d '\r' > ~/.ssh/deploy
+          else
+            B64=$(printf '%s' "$KEY" | tr -d ' \r\n\t')
+            case "$B64" in *BREEZEKEY:*:END*) B64=${B64#*BREEZEKEY:}; B64=${B64%%:END*} ;; esac
+            printf '%s' "$B64" | base64 -d > ~/.ssh/deploy || { echo "STAGING_SSH_KEY could not be decoded."; exit 1; }
+          fi
+          chmod 600 ~/.ssh/deploy
+          ssh-keygen -y -f ~/.ssh/deploy > /dev/null || { echo "STAGING_SSH_KEY is not a valid private key."; exit 1; }
+          printf '%s\n' "$HOST_KEY" | tr -d '\r' > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 \
+            "$SSH_USER@$HOST" "deploy $BRANCH"

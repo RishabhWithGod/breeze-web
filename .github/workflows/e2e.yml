@@ -1,0 +1,69 @@
+# Browser tests on every pull request and every push to main: each role signs in and walks every module in Chrome,
+# Firefox, Safari's engine (WebKit) and an iPhone-sized WebKit, against the real API and a throwaway Postgres.
+# Screenshots and traces of anything that fails are attached to the run (Summary > Artifacts).
+name: Browser tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: e2e (${{ matrix.project }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { project: chromium, browser: chromium }
+          - { project: firefox, browser: firefox }
+          - { project: webkit, browser: webkit }
+          - { project: iphone, browser: webkit }
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      E2E_DATABASE_URL: postgres://breeze:breeze@localhost:5432/breeze_e2e
+    steps:
+      # An ordinary role, like production: a superuser would skip row-level security.
+      - name: Create the test database
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -c "create role breeze login password 'breeze'"
+          psql -h localhost -U postgres -c "create database breeze_e2e owner breeze"
+          psql -h localhost -U postgres -d breeze_e2e -c "create extension if not exists pgcrypto"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: server
+      - name: Install ${{ matrix.browser }}
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Run the browser tests
+        run: npx playwright test --project=${{ matrix.project }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-failures-${{ matrix.project }}
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 14

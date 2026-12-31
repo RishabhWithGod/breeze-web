@@ -1,0 +1,16 @@
+# /etc/systemd/system/breeze-api.service  (systemctl enable --now breeze-api)
+[Unit]
+Description=Breeze.Ai API
+After=network.target postgresql.service
+
+[Service]
+WorkingDirectory=/srv/breeze/server
+EnvironmentFile=/srv/breeze/server/.env
+ExecStart=/usr/bin/node dist/index.js
+Restart=always
+RestartSec=3
+User=breeze
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

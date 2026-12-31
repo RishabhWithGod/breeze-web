@@ -1,0 +1,49 @@
+# One site for the web app and the API.
+# SITE_ADDRESS=":80" (default): plain HTTP behind the control panel's web server, which handles HTTPS.
+# SITE_ADDRESS=staging.example.com: Caddy gets and renews the HTTPS certificate itself. No email is given to the
+# certificate authority, so nothing here names the server's owner.
+{
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	header {
+		-Server
+		X-Robots-Tag "noindex, nofollow"
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+
+	# Country gate (production sets ALLOW_COUNTRIES): the API says whether this visitor may see the site at all.
+	# A 2xx lets the request through; anything else (404 outside the allowed countries) goes back to the visitor.
+	forward_auth api:4000 {
+		uri /internal/gate
+	}
+
+	# The AI service talks to the API inside Docker. These routes are never reachable from the internet.
+	handle /internal/* {
+		respond 404
+	}
+
+	handle /api/* {
+		request_body {
+			max_size 260MB
+		}
+		reverse_proxy api:4000 {
+			transport http {
+				read_timeout 300s
+			}
+		}
+	}
+
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

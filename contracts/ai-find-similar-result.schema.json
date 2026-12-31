@@ -1,0 +1,517 @@
+{
+  "$defs": {
+    "Example": {
+      "properties": {
+        "page": {
+          "title": "Page",
+          "type": "integer"
+        },
+        "bboxPt": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Bboxpt",
+          "type": "array"
+        },
+        "imageKey": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Imagekey"
+        }
+      },
+      "required": [
+        "page",
+        "bboxPt"
+      ],
+      "title": "Example",
+      "type": "object"
+    },
+    "FixtureInfo": {
+      "description": "A light fixture type as the drawings' fixture schedule gives it. Empty fields were not on the drawings.",
+      "properties": {
+        "tag": {
+          "title": "Tag",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "manufacturer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Manufacturer"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "page": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Sheet the schedule is on",
+          "title": "Page"
+        }
+      },
+      "required": [
+        "tag"
+      ],
+      "title": "FixtureInfo",
+      "type": "object"
+    },
+    "Item": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "description": "Legend description, or 'Selected symbol' for click-to-find",
+          "title": "Name",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "troffer",
+            "receptacle",
+            "gfci",
+            "switch",
+            "exit",
+            "panel",
+            "breaker",
+            "junction",
+            "pullbox",
+            "fitting",
+            "splice",
+            "groundrod",
+            "lightningrod",
+            "conduit",
+            "wire",
+            "mc",
+            "groundring",
+            "groundwire",
+            "other"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "category": {
+          "enum": [
+            "Conduit & Fittings",
+            "Wire",
+            "Devices",
+            "Equipment",
+            "Grounding",
+            "Other"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "unit": {
+          "default": "EA",
+          "title": "Unit",
+          "type": "string"
+        },
+        "symbolId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Symbolid"
+        },
+        "page": {
+          "title": "Page",
+          "type": "integer"
+        },
+        "viewportId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Viewportid"
+        },
+        "sheetType": {
+          "enum": [
+            "legend",
+            "lighting_plan",
+            "power_plan",
+            "plan",
+            "enlarged_plan",
+            "one_line",
+            "panel_schedule",
+            "details",
+            "site",
+            "cover",
+            "diagram",
+            "schedule",
+            "notes",
+            "other"
+          ],
+          "title": "Sheettype",
+          "type": "string"
+        },
+        "bboxPt": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Bboxpt",
+          "type": "array"
+        },
+        "rotationDeg": {
+          "default": 0,
+          "title": "Rotationdeg",
+          "type": "integer"
+        },
+        "tags": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "title": "Tags",
+          "type": "object"
+        },
+        "confidence": {
+          "title": "Confidence",
+          "type": "number"
+        },
+        "score": {
+          "description": "Raw image match score, 0..1",
+          "title": "Score",
+          "type": "number"
+        },
+        "method": {
+          "description": "plan_look: pointed out by the AI reading the plan, at a spot the shape matcher found nothing",
+          "enum": [
+            "legend_match",
+            "text_match",
+            "tag_count",
+            "example_match",
+            "plan_look"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "excluded": {
+          "anyOf": [
+            {
+              "enum": [
+                "demo_plan",
+                "enlarged_plan",
+                "counted_by_tag",
+                "too_many_matches",
+                "outside_plan"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Set when the item is shown in review but left out of totals, and why",
+          "title": "Excluded"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "category",
+        "page",
+        "sheetType",
+        "bboxPt",
+        "confidence",
+        "score",
+        "method"
+      ],
+      "title": "Item",
+      "type": "object"
+    },
+    "Line": {
+      "description": "One takeoff line, the same shape as the app's Detection: what the review list shows.",
+      "properties": {
+        "symbolId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Symbolid"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "troffer",
+            "receptacle",
+            "gfci",
+            "switch",
+            "exit",
+            "panel",
+            "breaker",
+            "junction",
+            "pullbox",
+            "fitting",
+            "splice",
+            "groundrod",
+            "lightningrod",
+            "conduit",
+            "wire",
+            "mc",
+            "groundring",
+            "groundwire",
+            "other"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "category": {
+          "enum": [
+            "Conduit & Fittings",
+            "Wire",
+            "Devices",
+            "Equipment",
+            "Grounding",
+            "Other"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "unit": {
+          "default": "EA",
+          "title": "Unit",
+          "type": "string"
+        },
+        "aiQty": {
+          "title": "Aiqty",
+          "type": "integer"
+        },
+        "pages": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Pages",
+          "type": "array"
+        },
+        "confidence": {
+          "title": "Confidence",
+          "type": "number"
+        },
+        "excludedQty": {
+          "default": 0,
+          "description": "Found but left out of aiQty: on demolition or enlarged plans, or counted another way",
+          "title": "Excludedqty",
+          "type": "integer"
+        },
+        "commodityHint": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Short purchasable description to match against the price list, when known",
+          "title": "Commodityhint"
+        },
+        "fixture": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FixtureInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Fixture type, maker and catalog number from the fixture schedule, for light fixture lines"
+        }
+      },
+      "required": [
+        "symbolId",
+        "name",
+        "kind",
+        "category",
+        "aiQty",
+        "pages",
+        "confidence"
+      ],
+      "title": "Line",
+      "type": "object"
+    },
+    "Stats": {
+      "properties": {
+        "ms": {
+          "title": "Ms",
+          "type": "integer"
+        },
+        "pages": {
+          "title": "Pages",
+          "type": "integer"
+        },
+        "llmCalls": {
+          "default": 0,
+          "title": "Llmcalls",
+          "type": "integer"
+        },
+        "llmInputTokens": {
+          "default": 0,
+          "title": "Llminputtokens",
+          "type": "integer"
+        },
+        "llmOutputTokens": {
+          "default": 0,
+          "title": "Llmoutputtokens",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ms",
+        "pages"
+      ],
+      "title": "Stats",
+      "type": "object"
+    },
+    "Warning": {
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "page": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Page"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "Warning",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "kind": {
+      "const": "find_similar",
+      "default": "find_similar",
+      "title": "Kind",
+      "type": "string"
+    },
+    "jobId": {
+      "title": "Jobid",
+      "type": "string"
+    },
+    "takeoffId": {
+      "title": "Takeoffid",
+      "type": "string"
+    },
+    "modelVersion": {
+      "title": "Modelversion",
+      "type": "string"
+    },
+    "createdAt": {
+      "title": "Createdat",
+      "type": "string"
+    },
+    "example": {
+      "$ref": "#/$defs/Example"
+    },
+    "items": {
+      "items": {
+        "$ref": "#/$defs/Item"
+      },
+      "title": "Items",
+      "type": "array"
+    },
+    "lines": {
+      "items": {
+        "$ref": "#/$defs/Line"
+      },
+      "title": "Lines",
+      "type": "array"
+    },
+    "warnings": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Warning"
+      },
+      "title": "Warnings",
+      "type": "array"
+    },
+    "stats": {
+      "$ref": "#/$defs/Stats"
+    }
+  },
+  "required": [
+    "jobId",
+    "takeoffId",
+    "modelVersion",
+    "createdAt",
+    "example",
+    "items",
+    "lines",
+    "stats"
+  ],
+  "title": "FindSimilarResult",
+  "type": "object"
+}

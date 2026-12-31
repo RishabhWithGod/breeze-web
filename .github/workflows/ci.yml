@@ -1,0 +1,68 @@
+# Checks every pull request and every push to main: the web app type-checks and builds, and the API passes its
+# end-to-end tests against a real Postgres.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # The marketing site (site/) shares the app's styles and plan prices, so it is built here too.
+      - run: npm run site:build
+
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL_TEST: postgres://breeze:breeze@localhost:5432/breeze_test
+    steps:
+      # Tests connect as an ordinary role, like production: a superuser would skip row-level security.
+      - name: Create the test database
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -c "create role breeze login password 'breeze'"
+          psql -h localhost -U postgres -c "create database breeze_test owner breeze"
+          psql -h localhost -U postgres -d breeze_test -c "create extension if not exists pgcrypto"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      # The API imports the app's shared types and math from src/api, so the root packages are needed too.
+      - run: npm ci
+      - run: npm ci
+        working-directory: server
+      - run: npm run typecheck
+        working-directory: server
+      - run: npm test
+        working-directory: server
+      - run: npm run build
+        working-directory: server
